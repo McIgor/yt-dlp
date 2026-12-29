@@ -1995,6 +1995,10 @@ The following extractors support their own specific options:
 #### zan
 * `split_angles`: Split multi-angle streams into separate angle formats. Forces re-encoding of the video stream during download, and requires ffmpeg. Either `true` or `false` (default)
 
+#### astar
+* `mirror`: Base URL(s) of the site to look series up on before the built-in ones, e.g. `astar:mirror=https://v18.astar.bz`. Useful when the site has moved to a new domain
+* `sleep`: Number of seconds to wait before each download except the first one, either fixed (`astar:sleep=10`) or a range for a random wait (`astar:sleep=20-40`). Use `0` to disable. The default is `5-10`
+
 **Note**: These options may be changed/removed in the future without concern for backward compatibility
 
 <!-- MANPAGE: MOVE "INSTALLATION" SECTION HERE -->
