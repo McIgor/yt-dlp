@@ -20,7 +20,7 @@ class AstarIE(InfoExtractor):
     IE_NAME = 'astar'
     IE_DESC = 'AniStar'
     _PAGE_RE = r'/(?:[\w-]+/)*(?P<id>\d+)-[^/?#]+\.html(?:\?[^#]*)?'
-    _EP_RE = r'(?P<ep>\d+(?:\.\d+)?)(?:-(?P<ep_end>\d+(?:\.\d+)?))?'
+    _EP_RE = r'(?:(?P<last>last)|(?P<ep>\d+(?:\.\d+)?)(?:-(?P<ep_end>\d+(?:\.\d+)?))?)'
     _VALID_URL = [
         rf'astar:(?P<id>\d+)(?::{_EP_RE})?$',
         # The fragment is this plugin's own syntax, so any domain is fine here
@@ -30,7 +30,7 @@ class AstarIE(InfoExtractor):
     # v1.astar.pw is what the site itself advertises as its current address
     _MIRRORS = ('https://v1.astar.pw', 'https://v17.astar.bz')
     _TESTS = [{
-        'url': 'https://v1.astar.pw/13133-istoriya-devyatihvostogo-lisa-nachalo-sudby-gumihodyeon-yeonui-sijag-tale-of-the-nine-tailed-the-beginning-of-love.html#ep=4',
+        'url': 'https://v17.astar.bz/13133-istoriya-devyatihvostogo-lisa-nachalo-sudby-gumihodyeon-yeonui-sijag-tale-of-the-nine-tailed-the-beginning-of-love.html#ep=4',
         'info_dict': {
             'id': '61981',
             'ext': 'mp4',
@@ -57,6 +57,22 @@ class AstarIE(InfoExtractor):
             'title': 'Псайрен / Psyren',
         },
         'playlist_count': 3,
+    }, {
+        # Only movies, no numbered episodes
+        'url': 'astar:10464:last',
+        'info_dict': {
+            'id': '61982',
+            'ext': 'mp4',
+            'title': str,
+            'series': str,
+            'series_id': '10464',
+            'episode': str,
+            'duration': float,
+            'thumbnail': r're:https?://.+/poster\.jpg',
+        },
+    }, {
+        'url': 'https://v17.astar.bz/11062-psayren-psyren.html#ep=last',
+        'only_matching': True,
     }, {
         'url': 'astar:11062:4.5',
         'only_matching': True,
@@ -118,7 +134,11 @@ class AstarIE(InfoExtractor):
                 return page_url, webpage
             if self._og_search_property('site_name', webpage, default=None) == 'AniStar':
                 raise ExtractorError(f'{host} has no player on the page of series {series_id}', expected=True)
-            self.report_warning(f'{host} is not AniStar', series_id)
+            # Not a warning: the next mirror usually works
+            if '__js_p_=' in (urlh.headers.get('Set-Cookie') or ''):
+                self.to_screen(f'{series_id}: {host} wants a browser check, trying another mirror')
+            else:
+                self.to_screen(f'{series_id}: {host} is not AniStar, trying another mirror')
         raise ExtractorError(
             f'Series {series_id} was not found on {", ".join(tried)}. If the site has moved, pass its new '
             'address: --extractor-args "astar:mirror=https://..."', expected=True)
@@ -206,10 +226,10 @@ class AstarIE(InfoExtractor):
 
     def _real_extract(self, url):
         groups = self._match_valid_url(url).groupdict()
-        series_id, ep, ep_end, media = (groups.get(k) for k in ('id', 'ep', 'ep_end', 'media'))
+        series_id, last, ep, ep_end, media = (groups.get(k) for k in ('id', 'last', 'ep', 'ep_end', 'media'))
         page_url, fragment = urllib.parse.urldefrag(url)
-        if not (ep or media) and re.match(r'(?:ep|media)=', fragment):
-            raise ExtractorError(f'Cannot understand #{fragment}, use #ep=3 or #ep=2-5', expected=True)
+        if not (last or ep or media) and re.match(r'(?:ep|media)=', fragment):
+            raise ExtractorError(f'Cannot understand #{fragment}, use #ep=3, #ep=2-5 or #ep=last', expected=True)
         page_url, webpage = self._open_page(
             series_id, None if url.startswith('astar:') else page_url)
 
@@ -233,13 +253,17 @@ class AstarIE(InfoExtractor):
                 r'(?i)сери[яи]\s*(\d+(?:\.\d+)?)', item.get('title') or '', 'episode number', default=None))
 
         if not media:
-            if ep:
-                first, last = float(ep), float(ep_end or ep)
-                items = [i for i in items if number(i) is not None and first <= number(i) <= last]
+            if last and items:
+                # The highest number, not the end of the list: that can be a movie.
+                # Without numbered episodes (e.g. only movies) it is the end of the list
+                items = [max(reversed(items), key=lambda i: number(i) or 0)]
+            elif ep:
+                start, end = float(ep), float(ep_end or ep)
+                items = [i for i in items if number(i) is not None and start <= number(i) <= end]
                 if not items:
                     raise ExtractorError(
                         f'There is no episode {ep}{f"-{ep_end}" if ep_end else ""} on this page', expected=True)
-            if len(items) != 1 or not ep or ep_end:
+            if len(items) != 1 or not (last or ep) or ep_end:
                 # Entries re-open the page, so links are fresh however long the queue is
                 return self.playlist_result([
                     self.url_result(

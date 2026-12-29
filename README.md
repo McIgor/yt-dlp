@@ -1999,6 +1999,8 @@ The following extractors support their own specific options:
 * `mirror`: Base URL(s) of the site to look series up on before the built-in ones, e.g. `astar:mirror=https://v18.astar.bz`. Useful when the site has moved to a new domain
 * `sleep`: Number of seconds to wait before each download except the first one, either fixed (`astar:sleep=10`) or a range for a random wait (`astar:sleep=20-40`). Use `0` to disable. The default is `5-10`
 
+Episodes are selected in the address: `astar:13133` (whole series), `astar:13133:3`, `astar:13133:2-5` or `astar:13133:last`; for page URLs, append `#ep=3`, `#ep=2-5` or `#ep=last`
+
 **Note**: These options may be changed/removed in the future without concern for backward compatibility
 
 <!-- MANPAGE: MOVE "INSTALLATION" SECTION HERE -->
